@@ -43,34 +43,43 @@ export function ProjectSuggestions({
         setData(result)
       } catch (e: any) {
         console.error("AI Suggestions Error:", e)
-        if (e.message?.includes("429") || e.message?.includes("quota")) {
-          setError("AI quota exceeded for the free tier. Please wait a moment or check your billing plan.")
+        
+        // Detect quota or resource exhaustion errors
+        const errorMessage = e.message || ""
+        const isQuotaError = errorMessage.includes("429") || 
+                           errorMessage.includes("quota") || 
+                           errorMessage.includes("RESOURCE_EXHAUSTED") ||
+                           errorMessage.includes("Internal Server Error") // Server actions often mask specific errors as 500
+
+        if (isQuotaError) {
+          setError("AI service is currently at capacity. Showing historical recommendations.")
         } else {
-          setError("Unable to generate AI strategies at this time. Using historical recommendations.")
-          // Fallback static data for better UX
-          setData({
-            suggestions: [
-              {
-                title: "Grid Modernization",
-                description: `Infrastructure upgrade for ${countryName} to support increased renewable energy integration.`,
-                metric: "Increase grid stability by 25%",
-                impactCategory: "Energy"
-              },
-              {
-                title: "Urban Forestation",
-                description: "Expanding green spaces in major metropolitan areas to combat heat island effects.",
-                metric: "Reduce urban temperatures by 2°C",
-                impactCategory: "Adaptation"
-              },
-              {
-                title: "EV Transit Subsidy",
-                description: "Promoting electric public transport through targeted government investment.",
-                metric: "Reduce transport emissions by 15%",
-                impactCategory: "Transport"
-              }
-            ]
-          })
+          setError("Unable to generate live AI strategies. Using historical recommendations.")
         }
+
+        // Always provide fallback data for a smooth user experience
+        setData({
+          suggestions: [
+            {
+              title: "Grid Modernization",
+              description: `Strategic infrastructure upgrade for ${countryName} to support increased renewable energy integration and stabilize the national power grid.`,
+              metric: "Increase grid stability by 25%",
+              impactCategory: "Energy"
+            },
+            {
+              title: "Urban Forestation",
+              description: "Large-scale expansion of green spaces in major metropolitan areas to combat heat island effects and improve local air quality.",
+              metric: "Reduce urban temperatures by 2°C",
+              impactCategory: "Adaptation"
+            },
+            {
+              title: "EV Transit Subsidy",
+              description: "Public-private partnership to accelerate the transition to electric public transport through targeted subsidies and charging infrastructure.",
+              metric: "Reduce transport emissions by 15%",
+              impactCategory: "Transport"
+            }
+          ]
+        })
       } finally {
         setLoading(false)
       }
@@ -85,10 +94,10 @@ export function ProjectSuggestions({
         <h2 className="text-xl font-headline font-bold">Climate Action Strategy</h2>
       </div>
 
-      {error && !data && (
-        <Alert className="bg-amber-500/10 border-amber-500/20 text-amber-500">
+      {error && (
+        <Alert className="bg-amber-500/10 border-amber-500/20 text-amber-500 mb-4">
           <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Notice</AlertTitle>
+          <AlertTitle>Service Notice</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
