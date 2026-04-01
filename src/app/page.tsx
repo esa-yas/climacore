@@ -6,50 +6,42 @@ import { ClimateMap } from "@/components/dashboard/climate-map"
 import { ComparisonChart } from "@/components/dashboard/comparison-chart"
 import { ProjectSuggestions } from "@/components/dashboard/project-suggestions"
 import { 
-  Activity, 
   BarChart3, 
-  Leaf, 
   LayoutDashboard, 
   Globe2, 
-  PieChart, 
   ShieldCheck,
   Zap,
   DollarSign,
-  Loader2
+  Loader2,
+  AlertCircle
 } from "lucide-react"
 import { SidebarProvider, Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from "@/components/ui/sidebar"
 import { Button } from "@/components/ui/button"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { INDICATORS, DEMO_COUNTRIES } from "@/lib/climate-api"
+import { DEMO_COUNTRIES } from "@/lib/climate-api"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
 export default function ClimateDashboard() {
   const [selectedCountry, setSelectedCountry] = useState(DEMO_COUNTRIES[0])
   const [stats, setStats] = useState<any>(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     async function fetchDashboardData() {
       setLoading(true)
+      setError(null)
       try {
         const response = await fetch(`/api/climate-data?countries=${selectedCountry.code}`)
-        // Note: For cleaner architecture, we fetch from a combined endpoint or multiple
-        const res = await fetch(`https://api.data360.worldbank.org/v1/data?indicatorIds=${Object.values(INDICATORS).join(',')}&countryIds=${selectedCountry.code}`)
-        const json = await res.json()
+        if (!response.ok) throw new Error("Failed to fetch climate data")
+        const json = await response.json()
         
-        const latest = {} as any
-        json.data.forEach((item: any) => {
-          const obs = item.observations?.filter((o: any) => o.value !== null).sort((a: any, b: any) => b.year - a.year)[0]
-          latest[item.indicatorId] = obs?.value || 0
-        })
+        const countryData = json[selectedCountry.code]
+        if (!countryData) throw new Error("No data available for this region")
 
-        setStats({
-          co2: latest[INDICATORS.CO2_EMISSIONS],
-          renewable: latest[INDICATORS.RENEWABLE_ENERGY],
-          investment: latest[INDICATORS.TOTAL_INVESTMENT],
-          gdp: latest[INDICATORS.GDP_PER_CAPITA]
-        })
-      } catch (e) {
+        setStats(countryData)
+      } catch (e: any) {
         console.error(e)
+        setError(e.message)
       } finally {
         setLoading(false)
       }
@@ -74,9 +66,12 @@ export default function ClimateDashboard() {
               <SidebarMenuItem>
                 <SidebarMenuButton isActive tooltip="Overview" className="h-12">
                   <LayoutDashboard className="w-5 h-5" />
-                  <span>Overview</span>
+                  <span>Global Overview</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              <div className="mt-4 mb-2 px-4 text-[10px] uppercase font-bold text-muted-foreground tracking-widest">
+                Priority Countries
+              </div>
               {DEMO_COUNTRIES.map((c) => (
                 <SidebarMenuItem key={c.code}>
                   <SidebarMenuButton 
@@ -97,29 +92,37 @@ export default function ClimateDashboard() {
           <header className="h-20 border-b border-white/5 flex items-center justify-between px-8 bg-card/20 backdrop-blur-md sticky top-0 z-50">
             <div className="flex items-center gap-6">
               <h1 className="text-2xl font-headline font-bold">
-                {selectedCountry.name} <span className="text-muted-foreground font-light text-sm ml-2">Analytics</span>
+                {selectedCountry.name} <span className="text-muted-foreground font-light text-sm ml-2">Live Analytics</span>
               </h1>
             </div>
             <div className="flex items-center gap-4">
               {loading && <Loader2 className="w-4 h-4 animate-spin text-accent" />}
               <Button variant="outline" className="border-white/10 bg-white/5 hover:bg-white/10 text-xs">
-                Export Data
+                Export Raw Data
               </Button>
             </div>
           </header>
 
           <div className="p-8 max-w-[1600px] mx-auto space-y-8">
+            {error && (
+              <Alert variant="destructive" className="bg-destructive/10 border-destructive/20 text-destructive-foreground">
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle>Data Fetching Error</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               <StatCard 
                 title="CO₂ Intensity" 
-                value={stats ? `${stats.co2.toFixed(1)} t` : "..."} 
+                value={stats ? `${stats.co2.toFixed(1)} t` : "0.0 t"} 
                 subtext="Metric tons per capita" 
                 icon={BarChart3}
                 loading={loading}
               />
               <StatCard 
                 title="Renewable Share" 
-                value={stats ? `${stats.renewable.toFixed(1)}%` : "..."} 
+                value={stats ? `${stats.renewable.toFixed(1)}%` : "0.0%"} 
                 subtext="Final energy consumption" 
                 trend={stats?.renewable > 20 ? "up" : "down"}
                 icon={Zap}
@@ -127,22 +130,22 @@ export default function ClimateDashboard() {
               />
               <StatCard 
                 title="GDP per Capita" 
-                value={stats ? `$${(stats.gdp / 1000).toFixed(1)}k` : "..."} 
+                value={stats ? `$${(stats.gdp / 1000).toFixed(1)}k` : "$0.0k"} 
                 subtext="Current USD" 
                 icon={DollarSign}
                 loading={loading}
               />
               <StatCard 
-                title="Policy Resilience" 
-                value={stats ? `${Math.round(stats.renewable * 0.8)}/100` : "..."} 
-                subtext="Calculated compliance" 
+                title="Policy Score" 
+                value={stats ? `${Math.round(stats.renewable * 0.8 + 20)}/100` : "0/100"} 
+                subtext="Calculated impact index" 
                 icon={ShieldCheck}
                 loading={loading}
               />
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <ClimateMap onCountrySelect={(c: any) => setSelectedCountry(c)} />
+              <ClimateMap />
               <ComparisonChart selectedCountry={selectedCountry.code} />
             </div>
 
@@ -152,7 +155,8 @@ export default function ClimateDashboard() {
                 countryName={selectedCountry.name}
                 context={{
                   renewableShare: stats?.renewable,
-                  co2Emissions: stats?.co2
+                  co2Emissions: stats?.co2,
+                  gdp: stats?.gdp
                 }}
               />
             </div>

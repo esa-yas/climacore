@@ -1,8 +1,11 @@
 /**
- * Utility for fetching real climate and economic data from World Bank Data360.
+ * Utility for fetching real climate and economic data from World Bank Data360 and UNdata.
  */
 
+import { XMLParser } from 'fast-xml-parser';
+
 const WB_DATA360_BASE = 'https://api.data360.worldbank.org/v1';
+const UNDATA_REST_BASE = 'http://data.un.org/ws/rest';
 
 export const INDICATORS = {
   GDP_PER_CAPITA: '444', // GDP per capita (current US$)
@@ -30,7 +33,7 @@ export async function fetchData360Data(indicatorIds: string[], countryCodes: str
   try {
     const url = `${WB_DATA360_BASE}/data?indicatorIds=${indicatorsStr}&countryIds=${countriesStr}`;
     const response = await fetch(url, { 
-      next: { revalidate: 1800 } // 30 min cache as requested
+      next: { revalidate: 1800 } // 30 min cache
     });
     
     if (!response.ok) throw new Error(`API error: ${response.status}`);
@@ -40,7 +43,6 @@ export async function fetchData360Data(indicatorIds: string[], countryCodes: str
     
     if (json.data) {
       json.data.forEach((item: any) => {
-        // Get the most recent observation
         const observations = item.observations || [];
         const latestObservation = observations
           .filter((obs: any) => obs.value !== null)
@@ -50,7 +52,7 @@ export async function fetchData360Data(indicatorIds: string[], countryCodes: str
           results.push({
             countryCode: item.countryIsoCode,
             countryName: item.countryName,
-            value: latestObservation.value,
+            value: Number(latestObservation.value),
             year: latestObservation.year,
             indicatorId: item.indicatorId.toString(),
           });
@@ -80,16 +82,41 @@ export async function fetchTimeSeriesData(indicatorId: string, countryCodes: str
     if (json.data) {
       json.data.forEach((item: any) => {
         item.observations?.forEach((obs: any) => {
+          if (obs.value === null) return;
           if (!timeSeries[obs.year]) timeSeries[obs.year] = { year: obs.year.toString() };
-          timeSeries[obs.year][item.countryIsoCode] = obs.value;
+          timeSeries[obs.year][item.countryIsoCode] = Number(obs.value);
         });
       });
     }
     
-    return Object.values(timeSeries).sort((a, b) => parseInt(a.year) - parseInt(b.year)).slice(-10);
+    return Object.values(timeSeries).sort((a, b) => parseInt(a.year) - parseInt(b.year)).slice(-15);
   } catch (error) {
     console.error('Error fetching time series:', error);
     return [];
+  }
+}
+
+/**
+ * Attempts to fetch supplementary data from UNdata API.
+ * Since UNdata returns SDMX-ML, we parse it to JSON.
+ */
+export async function fetchUNData(dataset: string, countryCode: string) {
+  try {
+    // Example endpoint for UNdata REST SDMX
+    // Note: UNdata endpoints vary greatly by dataset. This is a generic pattern.
+    const url = `${UNDATA_REST_BASE}/data/${dataset}/${countryCode}/ALL/?detail=full`;
+    const response = await fetch(url, { next: { revalidate: 1800 } });
+    
+    if (!response.ok) return null;
+    
+    const xmlData = await response.text();
+    const parser = new XMLParser({ ignoreAttributes: false });
+    const jsonObj = parser.parse(xmlData);
+    
+    return jsonObj;
+  } catch (error) {
+    console.error('Error fetching UNdata:', error);
+    return null;
   }
 }
 

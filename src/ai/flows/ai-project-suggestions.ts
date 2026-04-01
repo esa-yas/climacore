@@ -95,7 +95,7 @@ Available Indicators:
 {{{climateVulnerabilityIndex}}}
 {{/if}}
 {{#if totalClimateInvestment}} - Total Climate Investment: 
-\${{{totalClimateInvestment}}}
+USD {{{totalClimateInvestment}}}
 {{/if}}
 {{#if keyClimatePolicies}} - Key Climate Policies:
 {{#each keyClimatePolicies}}   - {{{this}}}
