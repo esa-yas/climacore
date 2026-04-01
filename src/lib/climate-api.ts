@@ -1,15 +1,15 @@
 /**
- * Utility for fetching real climate and economic data from World Bank and UNdata.
+ * Utility for fetching real climate and economic data from World Bank Data360.
  */
 
 const WB_DATA360_BASE = 'https://api.data360.worldbank.org/v1';
 
-// Key Indicators for our dashboard
 export const INDICATORS = {
-  GDP: '444', // GDP (current US$) - mapping to Data360 ID
-  CO2_EMISSIONS: '458', // CO2 emissions per capita
-  RENEWABLE_ENERGY: '28073', // Renewable energy share
-  CLIMATE_VULNERABILITY: '41434', // Vulnerability Index (example proxy)
+  GDP_PER_CAPITA: '444', // GDP per capita (current US$)
+  CO2_EMISSIONS: '458', // CO2 emissions per capita (metric tons)
+  RENEWABLE_ENERGY: '28073', // Renewable energy share (%)
+  CLIMATE_VULNERABILITY: '41434', // Vulnerability Index
+  TOTAL_INVESTMENT: '454', // Gross capital formation (proxy for investment)
 };
 
 export interface CountryDataPoint {
@@ -20,21 +20,32 @@ export interface CountryDataPoint {
   indicatorId: string;
 }
 
+/**
+ * Fetches data for specific indicators and countries with caching.
+ */
 export async function fetchData360Data(indicatorIds: string[], countryCodes: string[]): Promise<CountryDataPoint[]> {
   const indicatorsStr = indicatorIds.join(',');
   const countriesStr = countryCodes.join(',');
   
   try {
     const url = `${WB_DATA360_BASE}/data?indicatorIds=${indicatorsStr}&countryIds=${countriesStr}`;
-    const response = await fetch(url, { next: { revalidate: 1800 } }); // 30 min cache
-    const json = await response.json();
+    const response = await fetch(url, { 
+      next: { revalidate: 1800 } // 30 min cache as requested
+    });
     
+    if (!response.ok) throw new Error(`API error: ${response.status}`);
+    
+    const json = await response.json();
     const results: CountryDataPoint[] = [];
     
-    // Data360 returns an array under "data"
     if (json.data) {
       json.data.forEach((item: any) => {
-        const latestObservation = item.observations?.[item.observations.length - 1];
+        // Get the most recent observation
+        const observations = item.observations || [];
+        const latestObservation = observations
+          .filter((obs: any) => obs.value !== null)
+          .sort((a: any, b: any) => b.year - a.year)[0];
+
         if (latestObservation) {
           results.push({
             countryCode: item.countryIsoCode,
@@ -54,9 +65,35 @@ export async function fetchData360Data(indicatorIds: string[], countryCodes: str
   }
 }
 
+/**
+ * Fetches time-series data for a specific indicator across multiple years.
+ */
+export async function fetchTimeSeriesData(indicatorId: string, countryCodes: string[]) {
+  const countriesStr = countryCodes.join(',');
+  try {
+    const url = `${WB_DATA360_BASE}/data?indicatorIds=${indicatorId}&countryIds=${countriesStr}`;
+    const response = await fetch(url, { next: { revalidate: 1800 } });
+    const json = await response.json();
+    
+    const timeSeries: Record<number, any> = {};
+    
+    if (json.data) {
+      json.data.forEach((item: any) => {
+        item.observations?.forEach((obs: any) => {
+          if (!timeSeries[obs.year]) timeSeries[obs.year] = { year: obs.year.toString() };
+          timeSeries[obs.year][item.countryIsoCode] = obs.value;
+        });
+      });
+    }
+    
+    return Object.values(timeSeries).sort((a, b) => parseInt(a.year) - parseInt(b.year)).slice(-10);
+  } catch (error) {
+    console.error('Error fetching time series:', error);
+    return [];
+  }
+}
+
 export async function getPolicyImpactScore(countryCode: string) {
-  // Logic to calculate dynamic score
-  // For MVP, we fetch real indicators and weigh them
   const data = await fetchData360Data(
     [INDICATORS.CO2_EMISSIONS, INDICATORS.RENEWABLE_ENERGY],
     [countryCode]
@@ -65,8 +102,7 @@ export async function getPolicyImpactScore(countryCode: string) {
   const co2 = data.find(d => d.indicatorId === INDICATORS.CO2_EMISSIONS)?.value || 0;
   const renewable = data.find(d => d.indicatorId === INDICATORS.RENEWABLE_ENERGY)?.value || 0;
   
-  // Scoring formula: (Renewable % * 0.7) + (100 - Normalized CO2 * 0.3)
-  // Simple normalization for CO2 (assuming 20 is high)
+  // Normalization: (Renewable % weight 0.7) + (Inverse CO2 weight 0.3)
   const normalizedCo2 = Math.min(100, (co2 / 20) * 100);
   const score = (renewable * 0.7) + ((100 - normalizedCo2) * 0.3);
   
@@ -74,8 +110,22 @@ export async function getPolicyImpactScore(countryCode: string) {
 }
 
 export const DEMO_COUNTRIES = [
+  { code: 'USA', name: 'United States' },
+  { code: 'CHN', name: 'China' },
+  { code: 'DEU', name: 'Germany' },
   { code: 'ETH', name: 'Ethiopia' },
   { code: 'KEN', name: 'Kenya' },
-  { code: 'DEU', name: 'Germany' },
-  { code: 'USA', name: 'USA' }
+  { code: 'BRA', name: 'Brazil' },
+  { code: 'IND', name: 'India' }
+];
+
+export const REGIONS = [
+  { id: 'WLD', name: 'World', code: 'WLD' },
+  { id: 'EAS', name: 'East Asia & Pacific', code: 'EAS' },
+  { id: 'ECS', name: 'Europe & Central Asia', code: 'ECS' },
+  { id: 'LCN', name: 'Latin America & Caribbean', code: 'LCN' },
+  { id: 'MEA', name: 'Middle East & North Africa', code: 'MEA' },
+  { id: 'NAC', name: 'North America', code: 'NAC' },
+  { id: 'SAS', name: 'South Asia', code: 'SAS' },
+  { id: 'SSF', name: 'Sub-Saharan Africa', code: 'SSF' },
 ];

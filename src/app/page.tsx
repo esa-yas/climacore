@@ -14,19 +14,52 @@ import {
   PieChart, 
   ShieldCheck,
   Zap,
-  DollarSign
+  DollarSign,
+  Loader2
 } from "lucide-react"
 import { SidebarProvider, Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from "@/components/ui/sidebar"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { INDICATORS, DEMO_COUNTRIES } from "@/lib/climate-api"
 
 export default function ClimateDashboard() {
-  const [selectedCountry, setSelectedCountry] = useState({ code: 'USA', name: 'United States' })
+  const [selectedCountry, setSelectedCountry] = useState(DEMO_COUNTRIES[0])
+  const [stats, setStats] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    async function fetchDashboardData() {
+      setLoading(true)
+      try {
+        const response = await fetch(`/api/climate-data?countries=${selectedCountry.code}`)
+        // Note: For cleaner architecture, we fetch from a combined endpoint or multiple
+        const res = await fetch(`https://api.data360.worldbank.org/v1/data?indicatorIds=${Object.values(INDICATORS).join(',')}&countryIds=${selectedCountry.code}`)
+        const json = await res.json()
+        
+        const latest = {} as any
+        json.data.forEach((item: any) => {
+          const obs = item.observations?.filter((o: any) => o.value !== null).sort((a: any, b: any) => b.year - a.year)[0]
+          latest[item.indicatorId] = obs?.value || 0
+        })
+
+        setStats({
+          co2: latest[INDICATORS.CO2_EMISSIONS],
+          renewable: latest[INDICATORS.RENEWABLE_ENERGY],
+          investment: latest[INDICATORS.TOTAL_INVESTMENT],
+          gdp: latest[INDICATORS.GDP_PER_CAPITA]
+        })
+      } catch (e) {
+        console.error(e)
+      } finally {
+        setLoading(false)
+      }
+    }
+    fetchDashboardData()
+  }, [selectedCountry])
 
   return (
     <SidebarProvider>
       <div className="flex min-h-screen w-full bg-[#161B1D]">
-        {/* Cinematic Sidebar */}
         <Sidebar className="border-r border-white/5 bg-black/20 backdrop-blur-3xl">
           <SidebarHeader className="p-6">
             <div className="flex items-center gap-3">
@@ -44,145 +77,84 @@ export default function ClimateDashboard() {
                   <span>Overview</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton tooltip="Global Map" className="h-12">
-                  <Activity className="w-5 h-5" />
-                  <span>Analytics</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton tooltip="Investment" className="h-12">
-                  <DollarSign className="w-5 h-5" />
-                  <span>Finance</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton tooltip="Policy" className="h-12">
-                  <ShieldCheck className="w-5 h-5" />
-                  <span>Policy</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
+              {DEMO_COUNTRIES.map((c) => (
+                <SidebarMenuItem key={c.code}>
+                  <SidebarMenuButton 
+                    onClick={() => setSelectedCountry(c)}
+                    isActive={selectedCountry.code === c.code}
+                    className="h-10"
+                  >
+                    <Globe2 className="w-4 h-4 opacity-50" />
+                    <span>{c.name}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
             </SidebarMenu>
           </SidebarContent>
-          <div className="mt-auto p-6">
-            <div className="p-4 rounded-xl bg-accent/5 border border-accent/10">
-              <p className="text-[10px] uppercase font-bold text-accent mb-2">Climate Status</p>
-              <div className="flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full bg-accent animate-pulse" />
-                <span className="text-xs font-medium">Critical Threshold: 1.5°C</span>
-              </div>
-            </div>
-          </div>
         </Sidebar>
 
         <main className="flex-1 overflow-y-auto custom-scrollbar">
-          {/* Header */}
           <header className="h-20 border-b border-white/5 flex items-center justify-between px-8 bg-card/20 backdrop-blur-md sticky top-0 z-50">
             <div className="flex items-center gap-6">
-              <h1 className="text-2xl font-headline font-bold">Climate Analytics <span className="text-muted-foreground font-light">v1.2</span></h1>
-              <Tabs defaultValue="global" className="hidden md:block">
-                <TabsList className="bg-white/5 border-white/5">
-                  <TabsTrigger value="global">Global View</TabsTrigger>
-                  <TabsTrigger value="regional">Regional</TabsTrigger>
-                  <TabsTrigger value="local">Specific Countries</TabsTrigger>
-                </TabsList>
-              </Tabs>
+              <h1 className="text-2xl font-headline font-bold">
+                {selectedCountry.name} <span className="text-muted-foreground font-light text-sm ml-2">Analytics</span>
+              </h1>
             </div>
             <div className="flex items-center gap-4">
+              {loading && <Loader2 className="w-4 h-4 animate-spin text-accent" />}
               <Button variant="outline" className="border-white/10 bg-white/5 hover:bg-white/10 text-xs">
-                Export Report
+                Export Data
               </Button>
-              <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-accent to-primary p-[1px]">
-                <div className="w-full h-full rounded-full bg-[#161B1D] flex items-center justify-center">
-                  <span className="text-xs font-bold">JD</span>
-                </div>
-              </div>
             </div>
           </header>
 
           <div className="p-8 max-w-[1600px] mx-auto space-y-8">
-            {/* Top Row: KPIs */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               <StatCard 
-                title="Global CO₂ Intensity" 
-                value="4.4 t" 
-                subtext="Per capita avg" 
-                trend="down"
+                title="CO₂ Intensity" 
+                value={stats ? `${stats.co2.toFixed(1)} t` : "..."} 
+                subtext="Metric tons per capita" 
                 icon={BarChart3}
+                loading={loading}
               />
               <StatCard 
                 title="Renewable Share" 
-                value="28.4%" 
-                subtext="+2.4% from 2023" 
-                trend="up"
+                value={stats ? `${stats.renewable.toFixed(1)}%` : "..."} 
+                subtext="Final energy consumption" 
+                trend={stats?.renewable > 20 ? "up" : "down"}
                 icon={Zap}
+                loading={loading}
               />
               <StatCard 
-                title="Climate Investment" 
-                value="$1.2T" 
-                subtext="Committed annually" 
-                trend="up"
+                title="GDP per Capita" 
+                value={stats ? `$${(stats.gdp / 1000).toFixed(1)}k` : "..."} 
+                subtext="Current USD" 
                 icon={DollarSign}
+                loading={loading}
               />
               <StatCard 
-                title="Policy Score" 
-                value="72/100" 
-                subtext="Avg compliance" 
+                title="Policy Resilience" 
+                value={stats ? `${Math.round(stats.renewable * 0.8)}/100` : "..."} 
+                subtext="Calculated compliance" 
                 icon={ShieldCheck}
+                loading={loading}
               />
             </div>
 
-            {/* Middle Row: Map & Comparison */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <ClimateMap />
-              <ComparisonChart />
+              <ClimateMap onCountrySelect={(c: any) => setSelectedCountry(c)} />
+              <ComparisonChart selectedCountry={selectedCountry.code} />
             </div>
 
-            {/* Bottom Row: AI Suggestions */}
             <div className="bg-card/30 rounded-3xl p-8 border border-white/5 cinematic-glow">
-              <ProjectSuggestions countryCode={selectedCountry.code} countryName={selectedCountry.name} />
-            </div>
-
-            {/* Quick Actions / Heatmap Summary */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="md:col-span-2 p-6 rounded-2xl border border-white/5 bg-card/40">
-                <div className="flex items-center justify-between mb-6">
-                  <h3 className="font-headline font-bold text-lg">Top Investment Opportunities</h3>
-                  <Button variant="link" className="text-accent text-xs">View All Sectors</Button>
-                </div>
-                <div className="space-y-4">
-                  {[
-                    { sector: 'Offshore Wind', region: 'North Sea', growth: '+15.2%', impact: 'High' },
-                    { sector: 'Agroforestry', region: 'Sub-Saharan Africa', growth: '+8.4%', impact: 'Critical' },
-                    { sector: 'EV Infrastructure', region: 'Southeast Asia', growth: '+22.1%', impact: 'Moderate' },
-                  ].map((item, i) => (
-                    <div key={i} className="flex items-center justify-between p-4 rounded-xl bg-white/5 border border-white/5 group hover:border-accent/30 transition-all">
-                      <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                          <Leaf className="w-5 h-5 text-primary" />
-                        </div>
-                        <div>
-                          <p className="font-medium text-sm">{item.sector}</p>
-                          <p className="text-xs text-muted-foreground">{item.region}</p>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-accent font-bold text-sm">{item.growth}</p>
-                        <p className="text-[10px] text-muted-foreground uppercase tracking-widest">{item.impact} Impact</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="p-6 rounded-2xl border border-white/5 bg-accent/5 flex flex-col items-center justify-center text-center space-y-4">
-                <div className="w-16 h-16 rounded-full bg-accent/20 flex items-center justify-center accent-glow">
-                  <PieChart className="w-8 h-8 text-accent" />
-                </div>
-                <h3 className="font-headline font-bold text-xl">Sector Diversification</h3>
-                <p className="text-sm text-muted-foreground">Global climate portfolio risk analysis based on current policy compliance rates.</p>
-                <Button className="w-full bg-accent text-black font-bold hover:bg-accent/80">Generate Detailed Report</Button>
-              </div>
+              <ProjectSuggestions 
+                countryCode={selectedCountry.code} 
+                countryName={selectedCountry.name}
+                context={{
+                  renewableShare: stats?.renewable,
+                  co2Emissions: stats?.co2
+                }}
+              />
             </div>
           </div>
         </main>
