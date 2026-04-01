@@ -1,10 +1,6 @@
 'use server';
 /**
  * @fileOverview A Genkit flow for generating AI-powered project suggestions for specific countries.
- *
- * - getAiProjectSuggestions - A function that fetches and returns AI-generated project suggestions.
- * - AiProjectSuggestionsInput - The input type for the getAiProjectSuggestions function.
- * - AiProjectSuggestionsOutput - The return type for the getAiProjectSuggestions function.
  */
 
 import { ai } from '@/ai/genkit';
@@ -75,39 +71,15 @@ const aiProjectSuggestionsPrompt = ai.definePrompt({
   prompt: `You are an expert climate policy analyst and investment strategist.
 Your task is to generate actionable, high-impact climate project suggestions for {{countryName}} based on the provided indicators and context.
 
-Consider the country's current status and potential areas for improvement or investment.
-Each suggestion should be concise, clear, and include a specific, measurable metric for impact.
-Focus on areas like emissions reduction, renewable energy adoption, climate resilience, and sustainable development.
-
 Country: {{countryName}} ({{countryCode}})
 
 Available Indicators:
-{{#if gdpPerCapita}} - GDP Per Capita: 
-{{{gdpPerCapita}}}
-{{/if}}
-{{#if co2EmissionsPerCapita}} - CO2 Emissions Per Capita: 
-{{{co2EmissionsPerCapita}}} metric tons
-{{/if}}
-{{#if renewableEnergyShare}} - Renewable Energy Share in Total Final Energy Consumption: 
-{{{renewableEnergyShare}}}%
-{{/if}}
-{{#if climateVulnerabilityIndex}} - Climate Vulnerability Index: 
-{{{climateVulnerabilityIndex}}}
-{{/if}}
-{{#if totalClimateInvestment}} - Total Climate Investment: 
-USD {{{totalClimateInvestment}}}
-{{/if}}
-{{#if keyClimatePolicies}} - Key Climate Policies:
-{{#each keyClimatePolicies}}   - {{{this}}}
-{{/each}}{{/if}}
-{{#if investmentOpportunitiesOverview}} - Investment Opportunities Overview:
-{{{investmentOpportunitiesOverview}}}
-{{/if}}
+{{#if gdpPerCapita}} - GDP Per Capita: {{{gdpPerCapita}}} USD{{/if}}
+{{#if co2EmissionsPerCapita}} - CO2 Emissions Per Capita: {{{co2EmissionsPerCapita}}} metric tons{{/if}}
+{{#if renewableEnergyShare}} - Renewable Energy Share: {{{renewableEnergyShare}}}%{{/if}}
+{{#if totalClimateInvestment}} - Climate Investment Context: {{{totalClimateInvestment}}}% of GDP{{/if}}
 
-Generate 3-5 distinct project suggestions. For each suggestion, provide a 'title', a 'description', an 'actionable metric', and an 'impactCategory'.
-
-Format your output as a JSON object with a single key 'suggestions' which contains an array of these project objects.
-`,
+Generate 3 distinct project suggestions focusing on high-impact sectors.`,
 });
 
 const aiProjectSuggestionsFlow = ai.defineFlow(
