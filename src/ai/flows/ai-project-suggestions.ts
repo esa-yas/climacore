@@ -79,7 +79,7 @@ Available Indicators:
 {{#if renewableEnergyShare}} - Renewable Energy Share: {{{renewableEnergyShare}}}%{{/if}}
 {{#if totalClimateInvestment}} - Climate Investment Context: {{{totalClimateInvestment}}}% of GDP{{/if}}
 
-Generate 3 distinct project suggestions focusing on high-impact sectors.`,
+Generate 3 distinct project suggestions focusing on high-impact sectors. Use realistic and actionable metrics.`,
 });
 
 const aiProjectSuggestionsFlow = ai.defineFlow(

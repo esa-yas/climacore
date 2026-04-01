@@ -20,24 +20,24 @@ export interface CountryDataPoint {
 }
 
 /**
- * Fetches latest data for a specific indicator and country.
+ * Fetches latest data for a specific indicator and country using the MRV (Most Recent Value) parameter.
  */
 export async function fetchWorldBankData(indicatorId: string, countryCode: string): Promise<CountryDataPoint | null> {
   try {
-    const url = `${WB_API_BASE}/country/${countryCode}/indicator/${indicatorId}?format=json&per_page=10`;
+    // format=json, mrv=1 (most recent value), gapfill=y (fill gaps if latest year is missing)
+    const url = `${WB_API_BASE}/country/${countryCode}/indicator/${indicatorId}?format=json&mrv=1&gapfill=y`;
     const response = await fetch(url, { 
-      next: { revalidate: 3600 } // 1 hour cache
+      next: { revalidate: 1800 } // 30 min cache
     });
     
     if (!response.ok) throw new Error(`API error: ${response.status}`);
     
     const json = await response.json();
     
-    // World Bank API returns [metadata, data_array]
+    // World Bank V2 API returns [metadata, data_array]
     if (Array.isArray(json) && json.length > 1 && Array.isArray(json[1])) {
-      const observations = json[1].filter((obs: any) => obs.value !== null);
-      if (observations.length > 0) {
-        const latest = observations[0];
+      const latest = json[1][0];
+      if (latest && latest.value !== null) {
         return {
           countryCode: latest.countryiso3code,
           countryName: latest.country.value,
@@ -56,15 +56,15 @@ export async function fetchWorldBankData(indicatorId: string, countryCode: strin
 }
 
 /**
- * Fetches time-series data for a specific indicator and multiple countries.
+ * Fetches time-series data for a specific indicator and multiple countries for comparison.
  */
-export async function fetchTimeSeriesData(indicatorId: string, countryCodes: string[]) {
+export async function fetchTimeSeriesData(indicatorId: string, countryCodes: string[], dateRange: string = "2010:2023") {
   const results: Record<number, any> = {};
 
   for (const code of countryCodes) {
     try {
-      const url = `${WB_API_BASE}/country/${code}/indicator/${indicatorId}?format=json&per_page=20`;
-      const response = await fetch(url, { next: { revalidate: 3600 } });
+      const url = `${WB_API_BASE}/country/${code}/indicator/${indicatorId}?format=json&date=${dateRange}&per_page=500`;
+      const response = await fetch(url, { next: { revalidate: 1800 } });
       const json = await response.json();
 
       if (Array.isArray(json) && json.length > 1 && Array.isArray(json[1])) {
@@ -80,22 +80,10 @@ export async function fetchTimeSeriesData(indicatorId: string, countryCodes: str
     }
   }
 
-  return Object.values(results).sort((a, b) => parseInt(a.year) - parseInt(b.year)).slice(-10);
-}
-
-export async function getPolicyImpactScore(countryCode: string) {
-  const co2Data = await fetchWorldBankData(INDICATORS.CO2_EMISSIONS, countryCode);
-  const renewableData = await fetchWorldBankData(INDICATORS.RENEWABLE_ENERGY, countryCode);
-  
-  const co2 = co2Data?.value || 0;
-  const renewable = renewableData?.value || 0;
-  
-  // Normalization: (Renewable % weight 0.7) + (Inverse CO2 weight 0.3)
-  // Max expected CO2 per capita is roughly 20 for normalization purposes
-  const normalizedCo2 = Math.min(100, (co2 / 20) * 100);
-  const score = (renewable * 0.7) + ((100 - normalizedCo2) * 0.3);
-  
-  return Math.round(score);
+  // Ensure all years have data for all requested countries (or defaults)
+  return Object.values(results)
+    .sort((a, b) => parseInt(a.year) - parseInt(b.year))
+    .slice(-10);
 }
 
 export const DEMO_COUNTRIES = [
