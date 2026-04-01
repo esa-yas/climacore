@@ -9,18 +9,27 @@ export async function GET(request: NextRequest) {
     const results: any = {};
 
     for (const code of countries) {
-      const [co2, renewable, gdp, investment] = await Promise.all([
-        fetchWorldBankData(INDICATORS.CO2_EMISSIONS, code),
-        fetchWorldBankData(INDICATORS.RENEWABLE_ENERGY, code),
+      // Parallel fetch for all required indicators
+      const [co2Total, renewable, gdp, population, investment] = await Promise.all([
+        fetchWorldBankData(INDICATORS.CO2_TOTAL_KT, code),
+        fetchWorldBankData(INDICATORS.RENEWABLE_ENERGY_SHARE, code),
         fetchWorldBankData(INDICATORS.GDP_PER_CAPITA, code),
-        fetchWorldBankData(INDICATORS.INVESTMENT, code),
+        fetchWorldBankData(INDICATORS.POPULATION_TOTAL, code),
+        fetchWorldBankData(INDICATORS.INVESTMENT_PCT_GDP, code),
       ]);
 
+      // Calculate CO2 per capita (KT * 1000 / Population = Metric tons per capita)
+      const co2PerCapita = (co2Total && population) 
+        ? (co2Total.value * 1000) / population.value 
+        : 0;
+
       results[code] = {
-        co2: co2?.value || 0,
+        co2: co2PerCapita,
         renewable: renewable?.value || 0,
         gdp: gdp?.value || 0,
+        population: population?.value || 0,
         investment: investment?.value || 0,
+        year: co2Total?.year || renewable?.year || 2021
       };
     }
 

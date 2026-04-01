@@ -6,9 +6,10 @@ const WB_API_BASE = 'https://api.worldbank.org/v2';
 
 export const INDICATORS = {
   GDP_PER_CAPITA: 'NY.GDP.PCAP.CD',
-  CO2_EMISSIONS: 'EN.ATM.CO2E.PC',
-  RENEWABLE_ENERGY: 'EG.FEC.RNEW.ZS',
-  INVESTMENT: 'NE.GDI.TOTL.ZS', // Gross capital formation (% of GDP)
+  CO2_TOTAL_KT: 'EN.ATM.CO2E.KT', // Total CO2 emissions (kt)
+  RENEWABLE_ENERGY_SHARE: 'EG.FEC.RNEW.ZS', // Renewable energy consumption (% of total final energy consumption)
+  POPULATION_TOTAL: 'SP.POP.TOTL', // Population, total
+  INVESTMENT_PCT_GDP: 'NE.GDI.TOTL.ZS', // Gross capital formation (% of GDP)
 };
 
 export interface CountryDataPoint {
@@ -20,14 +21,14 @@ export interface CountryDataPoint {
 }
 
 /**
- * Fetches latest data for a specific indicator and country using the MRV (Most Recent Value) parameter.
+ * Fetches the most recent non-null value for a specific indicator and country.
  */
 export async function fetchWorldBankData(indicatorId: string, countryCode: string): Promise<CountryDataPoint | null> {
   try {
-    // format=json, mrv=1 (most recent value), gapfill=y (fill gaps if latest year is missing)
-    const url = `${WB_API_BASE}/country/${countryCode}/indicator/${indicatorId}?format=json&mrv=1&gapfill=y`;
+    // format=json, mrv=5 (fetch 5 most recent years to ensure we find a non-null gapfill)
+    const url = `${WB_API_BASE}/country/${countryCode}/indicator/${indicatorId}?format=json&mrv=5`;
     const response = await fetch(url, { 
-      next: { revalidate: 1800 } // 30 min cache
+      next: { revalidate: 3600 } // 1 hour cache
     });
     
     if (!response.ok) throw new Error(`API error: ${response.status}`);
@@ -36,13 +37,15 @@ export async function fetchWorldBankData(indicatorId: string, countryCode: strin
     
     // World Bank V2 API returns [metadata, data_array]
     if (Array.isArray(json) && json.length > 1 && Array.isArray(json[1])) {
-      const latest = json[1][0];
-      if (latest && latest.value !== null) {
+      // Find the first non-null value in the recent years
+      const latestValid = json[1].find((item: any) => item.value !== null);
+      
+      if (latestValid) {
         return {
-          countryCode: latest.countryiso3code,
-          countryName: latest.country.value,
-          value: Number(latest.value),
-          year: Number(latest.date),
+          countryCode: latestValid.countryiso3code,
+          countryName: latestValid.country.value,
+          value: Number(latestValid.value),
+          year: Number(latestValid.date),
           indicatorId: indicatorId,
         };
       }
@@ -50,7 +53,7 @@ export async function fetchWorldBankData(indicatorId: string, countryCode: strin
     
     return null;
   } catch (error) {
-    console.error(`Error fetching WB data for ${indicatorId}:`, error);
+    console.error(`Error fetching WB data for ${indicatorId} (${countryCode}):`, error);
     return null;
   }
 }
@@ -63,8 +66,8 @@ export async function fetchTimeSeriesData(indicatorId: string, countryCodes: str
 
   for (const code of countryCodes) {
     try {
-      const url = `${WB_API_BASE}/country/${code}/indicator/${indicatorId}?format=json&date=${dateRange}&per_page=500`;
-      const response = await fetch(url, { next: { revalidate: 1800 } });
+      const url = `${WB_API_BASE}/country/${code}/indicator/${indicatorId}?format=json&date=${dateRange}&per_page=100`;
+      const response = await fetch(url, { next: { revalidate: 3600 } });
       const json = await response.json();
 
       if (Array.isArray(json) && json.length > 1 && Array.isArray(json[1])) {
@@ -80,7 +83,6 @@ export async function fetchTimeSeriesData(indicatorId: string, countryCodes: str
     }
   }
 
-  // Ensure all years have data for all requested countries (or defaults)
   return Object.values(results)
     .sort((a, b) => parseInt(a.year) - parseInt(b.year))
     .slice(-10);

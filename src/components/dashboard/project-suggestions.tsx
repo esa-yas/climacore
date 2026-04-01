@@ -38,26 +38,25 @@ export function ProjectSuggestions({
           renewableEnergyShare: context?.renewableShare || 20,
           co2EmissionsPerCapita: context?.co2Emissions || 4.5,
           gdpPerCapita: context?.gdp,
-          investmentOpportunitiesOverview: "Focus on green infrastructure and climate resilience."
+          investmentOpportunitiesOverview: "Focus on green infrastructure and climate resilience based on latest World Bank data."
         })
         setData(result)
       } catch (e: any) {
         console.error("AI Suggestions Error:", e)
         
-        // Detect quota or resource exhaustion errors
+        // Handle common rate limit or quota errors gracefully
         const errorMessage = e.message || ""
         const isQuotaError = errorMessage.includes("429") || 
                            errorMessage.includes("quota") || 
-                           errorMessage.includes("RESOURCE_EXHAUSTED") ||
-                           errorMessage.includes("Internal Server Error") // Server actions often mask specific errors as 500
+                           errorMessage.includes("RESOURCE_EXHAUSTED");
 
         if (isQuotaError) {
-          setError("AI service is currently at capacity. Showing historical recommendations.")
+          setError("AI generation service is at capacity. Displaying historical strategy benchmarks.")
         } else {
-          setError("Unable to generate live AI strategies. Using historical recommendations.")
+          setError("Live AI strategy generation is currently unavailable. Showing historical data.")
         }
 
-        // Always provide fallback data for a smooth user experience
+        // Fallback data for consistent UX
         setData({
           suggestions: [
             {

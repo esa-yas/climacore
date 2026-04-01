@@ -14,7 +14,8 @@ export function ComparisonChart({ selectedCountry }: { selectedCountry: string }
     async function fetchComparison() {
       setLoading(true)
       try {
-        const response = await fetch(`/api/compare?countries=${selectedCountry},WLD&indicator=${INDICATORS.CO2_EMISSIONS}`)
+        // We use Renewable Energy Share as the trend indicator because it has better annual coverage in WB V2
+        const response = await fetch(`/api/compare?countries=${selectedCountry},WLD&indicator=${INDICATORS.RENEWABLE_ENERGY_SHARE}`)
         const json = await response.json()
         setData(json)
       } catch (e) {
@@ -31,7 +32,7 @@ export function ComparisonChart({ selectedCountry }: { selectedCountry: string }
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle className="text-xl font-headline flex items-center gap-2">
           <TrendingUp className="w-5 h-5 text-primary" />
-          Emissions Trend vs World
+          Renewable Energy Trend (%)
         </CardTitle>
         {loading && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
       </CardHeader>
@@ -62,10 +63,12 @@ export function ComparisonChart({ selectedCountry }: { selectedCountry: string }
                 fontSize={12} 
                 tickLine={false} 
                 axisLine={false} 
+                unit="%"
               />
               <Tooltip 
                 contentStyle={{ backgroundColor: '#161B1D', border: '1px solid #ffffff10', borderRadius: '8px' }}
                 itemStyle={{ fontSize: '12px' }}
+                formatter={(value: any) => [`${Number(value).toFixed(1)}%`, ""]}
               />
               <Legend verticalAlign="top" height={36}/>
               <Area 

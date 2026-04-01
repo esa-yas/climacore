@@ -74,7 +74,7 @@ Your task is to generate actionable, high-impact climate project suggestions for
 Country: {{countryName}} ({{countryCode}})
 
 Available Indicators:
-{{#if gdpPerCapita}} - GDP Per Capita: {{{gdpPerCapita}}} USD{{/if}}
+{{#if gdpPerCapita}} - GDP Per Capita: \${{{gdpPerCapita}}} USD{{/if}}
 {{#if co2EmissionsPerCapita}} - CO2 Emissions Per Capita: {{{co2EmissionsPerCapita}}} metric tons{{/if}}
 {{#if renewableEnergyShare}} - Renewable Energy Share: {{{renewableEnergyShare}}}%{{/if}}
 {{#if totalClimateInvestment}} - Climate Investment Context: {{{totalClimateInvestment}}}% of GDP{{/if}}
