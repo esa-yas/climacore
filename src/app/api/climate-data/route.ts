@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
       ]);
 
       // Calculate CO2 per capita (KT * 1000 / Population = Metric tons per capita)
-      const co2PerCapita = (co2Total && population) 
+      const co2PerCapita = (co2Total && population && population.value > 0) 
         ? (co2Total.value * 1000) / population.value 
         : 0;
 
